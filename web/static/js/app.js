@@ -7,10 +7,11 @@ import { tabLoader } from './utils/tab-loader.js';
 class App {
   constructor() {
     this.currentTab = null;
-    this.tabs = { dashboard: null, control: null, analytics: null, report: null };
+    this.tabs = { dashboard: null, control: null, eta: null, analytics: null, report: null, faction: null, models: null };
     this.tabButtonMap = {
-      dashboard: 'btn-dashboard', control: 'btn-control',
-      analytics: 'btn-analytics', report: 'btn-report',
+      dashboard: 'btn-dashboard', control: 'btn-control', eta: 'btn-eta',
+      analytics: 'btn-analytics', report: 'btn-report', faction: 'btn-faction',
+      models: 'btn-models',
     };
   }
 

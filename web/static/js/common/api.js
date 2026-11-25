@@ -32,4 +32,11 @@ export const api = {
       return { ok: r.ok, data: await r.json().catch(() => ({})) };
     } catch (e) { return { ok: false, data: { error: String(e) } }; }
   },
+  // 임의 multipart(FormData) 전송 — 모델 업로드처럼 여러 필드/파일이 필요할 때.
+  async postForm(p, fd) {
+    try {
+      const r = await fetch(base() + p, { method: 'POST', body: fd });
+      return { ok: r.ok, data: await r.json().catch(() => ({})) };
+    } catch (e) { return { ok: false, data: { error: String(e) } }; }
+  },
 };

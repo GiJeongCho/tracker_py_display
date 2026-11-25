@@ -1,0 +1,68 @@
+<div class="flex flex-col gap-4 max-w-4xl">
+
+  <!-- 설명 -->
+  <div class="bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
+    <h2 class="text-lg font-bold mb-1 flex items-center gap-2"><span class="material-icons text-primary">memory</span> 모델 관리</h2>
+    <p class="text-sm text-text-light-secondary dark:text-dark-secondary">
+      YOLO 가중치 파일(<span class="font-mono">.pt / .engine / .onnx</span>)을 업로드하면 서버의
+      <span class="font-mono">src/v1/models/</span> 아래에 저장되어 <b>추론 모델로 바로 사용</b>할 수 있습니다.
+      OBB/detect 자동 판별하며, <span class="font-mono">.engine</span> 은 내장 메타(입력크기·라벨·task)를 자동 인식합니다.
+      <span class="font-mono">.pt</span> 처럼 라벨 메타가 없으면 옆에 <span class="font-mono">config.yaml</span> 을 함께 올리세요.
+    </p>
+  </div>
+
+  <!-- 업로드 -->
+  <div class="bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
+    <h3 class="text-base font-bold mb-3 flex items-center gap-2"><span class="material-icons text-primary">upload_file</span> 모델 업로드</h3>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="text-xs font-medium">모델 가중치 <span class="text-red-500">*</span> (.pt/.engine/.onnx)</label>
+        <input id="mdl-file" type="file" accept=".pt,.engine,.onnx"
+               class="w-full mt-1 text-sm file:mr-2 file:px-3 file:py-1.5 file:rounded file:border-0 file:bg-primary file:text-white">
+      </div>
+      <div>
+        <label class="text-xs font-medium">config (선택, .yaml) — class_names/imgsz/task</label>
+        <input id="mdl-config" type="file" accept=".yaml,.yml"
+               class="w-full mt-1 text-sm file:mr-2 file:px-3 file:py-1.5 file:rounded file:border-0 file:bg-gray-300 dark:file:bg-gray-700">
+      </div>
+      <div>
+        <label class="text-xs font-medium">저장 폴더명 (선택 — 미지정 시 파일명 기반)</label>
+        <input id="mdl-name" type="text" placeholder="예: yolo26l_obb_v2"
+               class="w-full mt-1 px-2 py-1.5 text-sm rounded border border-border-light dark:border-border-dark bg-background-light dark:bg-background-dark">
+      </div>
+      <div class="flex items-end">
+        <label class="text-sm flex items-center gap-2"><input id="mdl-usenow" type="checkbox" class="w-4 h-4" checked> 업로드 후 즉시 이 모델로 추론</label>
+      </div>
+    </div>
+    <div class="flex gap-3 mt-4">
+      <button id="mdl-upload" class="px-4 py-2 bg-primary hover:bg-orange-600 text-white rounded font-medium flex items-center gap-1">
+        <span class="material-icons text-base">cloud_upload</span> 업로드 · 저장
+      </button>
+      <button id="mdl-reload" class="px-4 py-2 bg-gray-200 dark:bg-gray-700 rounded font-medium">↻ 목록 새로고침</button>
+    </div>
+    <div id="mdl-status" class="text-xs mt-2"></div>
+  </div>
+
+  <!-- 저장된 모델 목록 -->
+  <div class="bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark overflow-hidden">
+    <h3 class="text-base font-bold px-4 pt-4 pb-2 flex items-center gap-2"><span class="material-icons text-primary">inventory_2</span> 저장된 모델</h3>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-center">
+        <thead class="bg-gray-100 dark:bg-gray-800 text-xs font-bold">
+          <tr>
+            <th class="px-3 py-2 text-left">이름 (폴더/파일)</th>
+            <th class="px-2 py-2">task</th>
+            <th class="px-2 py-2">입력크기</th>
+            <th class="px-3 py-2 text-left">클래스(라벨)</th>
+            <th class="px-2 py-2">크기</th>
+            <th class="px-2 py-2">사용</th>
+          </tr>
+        </thead>
+        <tbody id="mdl-tbody" class="divide-y divide-gray-200 dark:divide-gray-700">
+          <tr><td colspan="6" class="py-6 text-text-light-secondary dark:text-dark-secondary">불러오는 중…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>

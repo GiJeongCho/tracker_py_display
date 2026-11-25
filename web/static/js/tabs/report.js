@@ -115,6 +115,77 @@ async function refreshReport() {
   } catch (e) { /* idle */ }
 }
 
+// ── 영상 녹화 (서버 폴더에 .mp4 저장) ──────────────────────────────
+let _vidRecording = false;
+let _vidTimer = null;
+
+function fmtSize(n) {
+  n = Number(n) || 0;
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + ' GB';
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + ' MB';
+  if (n >= 1e3) return (n / 1e3).toFixed(0) + ' KB';
+  return n + ' B';
+}
+
+function setVidUI(on) {
+  _vidRecording = on;
+  const dot = $('vid-dot'), state = $('vid-state');
+  if (dot) dot.className = 'w-2.5 h-2.5 rounded-full ' + (on ? 'bg-red-500 animate-pulse' : 'bg-gray-400');
+  if (state) state.textContent = on ? '녹화 중' : '정지';
+  if ($('vid-start')) $('vid-start').disabled = on;
+  if ($('vid-stop')) $('vid-stop').disabled = !on;
+  if ($('vid-feed')) $('vid-feed').disabled = on;
+}
+
+async function startVidRec() {
+  const feed = ($('vid-feed') && $('vid-feed').value) || 'tracked';
+  const r = await api.post('/api/record/start', { feed });
+  if (r && r.ok && r.data && r.data.ok) {
+    setVidUI(true);
+    $('vid-info').textContent = `● 녹화 중 — 저장 경로: ${r.data.path}`;
+  } else {
+    const err = (r && r.data && (r.data.error || r.data.detail)) || '백엔드 연결을 확인하세요.';
+    $('vid-info').textContent = `녹화 시작 실패 — ${err}`;
+  }
+}
+
+async function stopVidRec() {
+  const r = await api.post('/api/record/stop', {});
+  setVidUI(false);
+  const d = r && r.data;
+  if (d && d.saved) {
+    $('vid-info').textContent = `저장 완료 — ${d.path} (프레임 ${d.frames} · ${d.fps} FPS · ${fmtDuration(d.elapsed_sec)})`;
+  } else {
+    $('vid-info').textContent = d && d.error ? `녹화 종료 — 저장 실패: ${d.error}` : '녹화를 중지했습니다(저장된 프레임 없음).';
+  }
+  refreshVidList();
+}
+
+async function pollVidStatus() {
+  try {
+    const s = await api.get('/api/record/status');
+    setVidUI(Boolean(s.recording));
+    if (s.recording) {
+      $('vid-info').textContent = `● 녹화 중 · ${s.feed} · 경과 ${fmtDuration(s.elapsed_sec)} · 프레임 ${s.frames} · ${s.fps} FPS → ${s.path}`;
+    }
+  } catch (e) { /* idle */ }
+}
+
+async function refreshVidList() {
+  try {
+    const res = await api.get('/api/record/list');
+    const tb = $('vid-filelist');
+    if (!tb) return;
+    const files = (res && res.files) || [];
+    tb.innerHTML = files.length ? files.map((f) => {
+      const url = api.url('/api/record/download/' + encodeURIComponent(f.name));
+      return `<tr><td class="px-2 py-1.5 font-mono text-xs break-all">${f.name}</td>
+        <td class="px-2 py-1.5 text-right font-mono text-xs">${fmtSize(f.size)}</td>
+        <td class="px-2 py-1.5 text-center"><a href="${url}" download class="text-primary hover:underline text-xs">다운로드</a></td></tr>`;
+    }).join('') : '<tr><td colspan="3" class="py-4 text-center text-text-light-secondary dark:text-dark-secondary">목록 없음</td></tr>';
+  } catch (e) { /* idle */ }
+}
+
 // ── 렌더링 ────────────────────────────────────────────────────────
 function card(title, value) {
   return `<div class="rounded-lg border border-border-light dark:border-border-dark p-2">
@@ -220,15 +291,23 @@ export function init() {
   $('rep-csv').addEventListener('click', downloadCSV);
   $('rep-json').addEventListener('click', downloadJSON);
 
+  if ($('vid-start')) $('vid-start').addEventListener('click', startVidRec);
+  if ($('vid-stop')) $('vid-stop').addEventListener('click', stopVidRec);
+  if ($('vid-refresh')) $('vid-refresh').addEventListener('click', refreshVidList);
+
   _onStatus = (e) => updateLive(e.detail);
   window.addEventListener('nit-status', _onStatus);
 
   pollRecStatus();
+  pollVidStatus();
+  refreshVidList();
   _statusTimer = setInterval(pollRecStatus, 1500);
+  _vidTimer = setInterval(pollVidStatus, 1500);
   refreshReport();
 }
 
 export function destroy() {
   if (_onStatus) { window.removeEventListener('nit-status', _onStatus); _onStatus = null; }
   if (_statusTimer) { clearInterval(_statusTimer); _statusTimer = null; }
+  if (_vidTimer) { clearInterval(_vidTimer); _vidTimer = null; }
 }

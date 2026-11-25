@@ -1,0 +1,28 @@
+<div class="flex flex-col gap-4">
+  <div class="bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
+    <h2 class="text-lg font-bold mb-2">예상 도착시각 · 간이 추정</h2>
+    <p class="text-xs text-text-light-secondary dark:text-dark-secondary mb-4">현재 카메라 좌표를 출발지로, 선택한 역·장소를 목적지로 사용합니다. 관측한 트랙 속도와 촬영 높이로 간이 추정하며, 카메라 바로 아래가 물체의 현재 위치라고 가정합니다. 수평 화각 60°, 수직 촬영·평탄 지형·고정 카메라를 가정하고 실제 화각, 카메라 움직임, 진행 방향, 도로·지형은 반영하지 않습니다.</p>
+    <form id="eta-form" class="space-y-3">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <label class="text-sm">관측 중인 트랙 ID<select id="eta-track" required class="block w-full rounded border p-2 text-black"><option value="">트랙 선택</option></select></label>
+        <label class="text-sm">촬영 높이 AGL (m)<input id="eta-altitude" type="number" min="0.001" step="any" required class="block w-full rounded border p-2 text-black"></label>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <fieldset class="text-sm"><legend class="mb-1">현재 카메라 위치 (출발지)</legend><div class="grid grid-cols-2 gap-2"><label>위도<input id="eta-camera-lat" type="number" min="-90" max="90" step="any" required placeholder="위도" class="block w-full rounded border p-2 text-black"></label><label>경도<input id="eta-camera-lon" type="number" min="-180" max="180" step="any" required placeholder="경도" class="block w-full rounded border p-2 text-black"></label></div></fieldset>
+        <label class="text-sm">목적지 검색<input id="eta-target-search" type="search" placeholder="예: 강남" class="block w-full rounded border p-2 text-black"><select id="eta-target" required class="block w-full rounded border p-2 mt-1 text-black"><option value="">목적지 선택</option></select></label>
+      </div>
+      <button type="submit" class="px-4 py-2 bg-primary hover:bg-orange-600 text-white rounded font-medium">도착시각 추정</button>
+    </form>
+    <div id="eta-result" class="mt-4 text-sm" role="status" aria-live="polite"></div>
+    <form id="eta-location-form" class="mt-5 space-y-2 border-t border-border-light dark:border-border-dark pt-4">
+      <h3 class="text-sm font-bold">목록에 없는 장소 추가</h3>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+        <label class="text-sm">장소 이름<input id="eta-location-name" type="text" maxlength="80" required class="block w-full rounded border p-2 text-black"></label>
+        <label class="text-sm">위도<input id="eta-location-lat" type="number" min="-90" max="90" step="any" required class="block w-full rounded border p-2 text-black"></label>
+        <label class="text-sm">경도<input id="eta-location-lon" type="number" min="-180" max="180" step="any" required class="block w-full rounded border p-2 text-black"></label>
+      </div>
+      <button type="submit" class="px-4 py-2 bg-gray-200 dark:bg-gray-700 rounded font-medium">장소 저장</button>
+      <div id="eta-location-result" class="text-sm" role="status" aria-live="polite"></div>
+    </form>
+  </div>
+</div>

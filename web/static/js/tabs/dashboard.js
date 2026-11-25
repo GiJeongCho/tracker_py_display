@@ -128,9 +128,39 @@ async function loadModels() {
 }
 function fillSelect2(sel, models) {
   if (!sel) return;
-  sel.innerHTML = models.map((x) =>
-    `<option value="${x.path}" ${x.current ? 'selected' : ''}>${x.name} · ${x.task || '?'} · ${x.size_mb || '?'}MB</option>`).join('');
+  sel.innerHTML = models.map((x) => {
+    const cn = (x.class_names && x.class_names.length)
+      ? ` · [${x.class_names.slice(0, 4).join(', ')}${x.class_names.length > 4 ? '...' : ''}]`
+      : ' · none';
+    const sz = x.imgsz ? ` · ${x.imgsz}px` : '';
+    return `<option value="${x.path}" ${x.current ? 'selected' : ''}>${x.name} · ${x.task || '?'}${sz} · ${x.size_mb || '?'}MB${cn}</option>`;
+  }).join('');
 }
+// ── 추론 신뢰도(conf) 실시간 조절 ────────────────────────────────
+// 슬라이더를 움직이면 즉시 값 표시 + 디바운스 후 백엔드에 반영(다음 프레임부터 적용).
+function _setConfLabel(v) {
+  const el = $('dash-conf-val'); if (el) el.textContent = Number(v).toFixed(2);
+}
+async function loadDetectorConf() {
+  try {
+    const d = await api.get('/api/detector/config');
+    if (d && d.conf != null) {
+      const s = $('dash-conf'); if (s) s.value = d.conf;
+      _setConfLabel(d.conf);
+    }
+  } catch (e) { /* idle */ }
+}
+let _confTimer = null;
+function onConfInput(e) {
+  const v = Number(e.target.value);
+  _setConfLabel(v);
+  clearTimeout(_confTimer);
+  _confTimer = setTimeout(async () => {
+    const r = await api.post('/api/detector/config', { conf: v });
+    setStatus('dash-io-status', r.ok ? `추론 conf = ${v.toFixed(2)} 적용` : 'conf 적용 실패', !!r.ok);
+  }, 200);
+}
+
 let _trailOn = true;   // 마지막으로 켜졌을 때 복원할 두께 기억용
 async function loadTrailState() {
   try {
@@ -244,7 +274,12 @@ function renderReport(det, status) {
   });
   const total = tracks.length;
   const mixed = kindCount.size > 1 ? ' 혼성' : '';
-  const head = `<p class="font-bold text-primary">■ 총 ${total}대 식별 (이동 ${movingTotal}·정차 ${total - movingTotal}) · 추정 규모 ${_echelon(total)}${mixed}</p>`;
+  let enemyN = 0, friendlyN = 0;
+  tracks.forEach((tk) => { if (tk.faction === 'enemy') enemyN += 1; else if (tk.faction === 'friendly') friendlyN += 1; });
+  const iff = (enemyN || friendlyN)
+    ? `<p class="text-sm mt-0.5"><span class="text-red-500 font-bold">● 적 ${enemyN}대</span> · <span class="text-blue-500 font-bold">● 아군 ${friendlyN}대</span>${total - enemyN - friendlyN ? ` · 미상 ${total - enemyN - friendlyN}대` : ''}</p>`
+    : '';
+  const head = `<p class="font-bold text-primary">■ 총 ${total}대 식별 (이동 ${movingTotal}·정차 ${total - movingTotal}) · 추정 규모 ${_echelon(total)}${mixed}</p>${iff}`;
 
   // 이동분 방향 텍스트: 평균 벡터가 상쇄돼 크기가 작으면 '여러 방향'으로.
   const dirText = (o) => {
@@ -277,6 +312,26 @@ function _dot(c) {
   return c ? `<span class="color-dot" style="background:${c}"></span>` : '';
 }
 
+// 트랙 상태 배지 — 백엔드 tk.status(파생값) 를 한글 라벨/색으로 표시.
+const _STATUS_META = {
+  tentative: { txt: '신규',      cls: 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200' },
+  stable:    { txt: '추적중',    cls: 'bg-green-200 text-green-800 dark:bg-green-800 dark:text-green-100' },
+  locked:    { txt: '확정',      cls: 'bg-blue-200 text-blue-800 dark:bg-blue-800 dark:text-blue-100' },
+  ghost:     { txt: '예측·가림', cls: 'bg-amber-200 text-amber-800 dark:bg-amber-800 dark:text-amber-100' },
+  revived:   { txt: '재식별',    cls: 'bg-purple-200 text-purple-800 dark:bg-purple-800 dark:text-purple-100' },
+};
+function _statusBadge(st) {
+  const m = _STATUS_META[st] || { txt: st || '-', cls: 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200' };
+  return `<span class="px-1.5 py-0.5 rounded text-xs font-bold ${m.cls}">${m.txt}</span>`;
+}
+
+// 피아(적/아군) 배지 — 백엔드 tk.faction(enemy/friendly/unknown) 기준.
+function _factionBadge(fac) {
+  if (fac === 'enemy') return '<span class="px-1.5 py-0.5 rounded text-xs font-bold text-white bg-red-500">적</span>';
+  if (fac === 'friendly') return '<span class="px-1.5 py-0.5 rounded text-xs font-bold text-white bg-blue-500">아군</span>';
+  return '<span class="px-1.5 py-0.5 rounded text-xs font-bold bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300">미상</span>';
+}
+
 function renderRight(det) {
   const now = $('dash-now'); if (now) now.textContent = nowString();
   const tracks = (det && det.tracks) || [];
@@ -299,17 +354,31 @@ function renderRight(det) {
     }).join('') : '<tr><td colspan="3" class="py-4 text-text-light-secondary dark:text-dark-secondary">추적된 객체 없음</td></tr>';
   }
 
-  // 상세표: 추적 ID / 전차 종류 / 좌표 / 속도(px/f)
-  const tb = $('dash-tbody');
-  if (tb) {
-    tb.innerHTML = tracks.length ? tracks.map((tk) => {
-      const bb = tk.bbox || [0, 0, 0, 0];
-      const cx = Math.round((Number(bb[0]) + Number(bb[2])) / 2), cy = Math.round((Number(bb[1]) + Number(bb[3])) / 2);
-      const spd = Math.hypot(Number(tk.vx) || 0, Number(tk.vy) || 0);
-      return `<tr><td class="px-2 py-1.5 font-mono font-bold">#${tk.track_id}</td><td class="px-2 py-1.5 font-bold">${_dot(tk.color)}${tk.label ?? '?'}</td>
-        <td class="px-2 py-1.5 font-mono text-xs">(${cx}, ${cy})</td><td class="px-2 py-1.5 font-mono">${spd.toFixed(1)}</td></tr>`;
-    }).join('') : '<tr><td colspan="4" class="py-8 text-text-light-secondary dark:text-dark-secondary">추적된 객체 없음</td></tr>';
-  }
+  // 상세표: 피아별 3개 표로 분리 — 적(위) → 미식별(중간) → 아군(아래).
+  // 각 표는 ID / 종류 / 상태 / 좌표 / 속도(px/f) 5열.
+  const _rowHtml = (tk) => {
+    const bb = tk.bbox || [0, 0, 0, 0];
+    const cx = Math.round((Number(bb[0]) + Number(bb[2])) / 2), cy = Math.round((Number(bb[1]) + Number(bb[3])) / 2);
+    const spd = Math.hypot(Number(tk.vx) || 0, Number(tk.vy) || 0);
+    return `<tr><td class="px-2 py-1.5 font-mono font-bold">#${tk.track_id}</td><td class="px-2 py-1.5 font-bold">${_dot(tk.color)}${tk.label ?? '?'}</td>
+      <td class="px-2 py-1.5">${_statusBadge(tk.status)}</td>
+      <td class="px-2 py-1.5 font-mono text-xs">(${cx}, ${cy})</td><td class="px-2 py-1.5 font-mono">${spd.toFixed(1)}</td></tr>`;
+  };
+  const _fillFaction = (fac, emptyTxt) => {
+    const tb = $('dash-tbody-' + fac);
+    const cnt = $('dash-count-' + fac);
+    const rows = tracks
+      .filter((tk) => (tk.faction || 'unknown') === fac)
+      .sort((a, b) => Number(a.track_id) - Number(b.track_id));
+    if (cnt) cnt.textContent = String(rows.length);
+    if (tb) {
+      tb.innerHTML = rows.length ? rows.map(_rowHtml).join('')
+        : `<tr><td colspan="5" class="py-3 text-text-light-secondary dark:text-dark-secondary">${emptyTxt}</td></tr>`;
+    }
+  };
+  _fillFaction('enemy', '접촉 없음');
+  _fillFaction('unknown', '없음');
+  _fillFaction('friendly', '없음');
 }
 
 export function init() {
@@ -319,13 +388,18 @@ export function init() {
   loadPreprocess();
   loadModels();
   loadTrailState();
+  loadDetectorConf();
 
   $('dash-upload').addEventListener('click', () => $('dash-file').click());
   $('dash-file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (f) uploadFile(f); e.target.value = ''; });
   $('dash-source').addEventListener('click', applySource);
   $('dash-reset').addEventListener('click', resetStream);
   $('dash-model-apply').addEventListener('click', switchModel);
+  const _mr = $('dash-model-reload');
+  if (_mr) _mr.addEventListener('click', () => { loadModels(); setStatus('dash-io-status', '모델 목록 새로고침', true); });
 
+  const _cf = $('dash-conf');
+  if (_cf) _cf.addEventListener('input', onConfInput);
   $('compare-toggle').addEventListener('change', reloadFeeds);
   $('trail-toggle').addEventListener('change', applyTrail);
   $('pp-apply').addEventListener('click', applyPreprocess);

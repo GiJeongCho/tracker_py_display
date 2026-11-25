@@ -16,6 +16,49 @@
     <div id="rep-recinfo" class="text-xs text-text-light-secondary dark:text-dark-secondary mt-2">기록을 시작하면 실시간 추적 결과가 누적됩니다.</div>
   </div>
 
+  <!-- 영상 녹화 (서버 폴더에 .mp4 저장) -->
+  <div class="bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h3 class="text-base font-bold flex items-center gap-2"><span class="material-icons text-primary">videocam</span> 영상 녹화</h3>
+      <div class="flex items-center gap-2">
+        <label class="text-sm">저장 화면</label>
+        <select id="vid-feed" class="px-2 py-1.5 rounded border border-border-light dark:border-border-dark bg-transparent text-sm">
+          <option value="tracked">추적 결과</option>
+          <option value="detect">탐지(박스)</option>
+          <option value="stage3">표적강조</option>
+          <option value="stage2">화질향상</option>
+          <option value="stage1">노이즈제거</option>
+          <option value="original">원본</option>
+        </select>
+        <span id="vid-dot" class="w-2.5 h-2.5 rounded-full bg-gray-400"></span>
+        <span id="vid-state" class="text-sm font-medium">정지</span>
+        <button id="vid-start" class="px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded text-sm font-medium flex items-center gap-1">
+          <span class="material-icons text-base">videocam</span> 녹화 시작</button>
+        <button id="vid-stop" class="px-3 py-2 bg-gray-300 dark:bg-gray-700 rounded text-sm font-medium flex items-center gap-1" disabled>
+          <span class="material-icons text-base">stop</span> 중지</button>
+      </div>
+    </div>
+    <div id="vid-info" class="text-xs text-text-light-secondary dark:text-dark-secondary mt-2">녹화를 시작하면 서버의 지정 폴더에 영상이 저장됩니다.</div>
+    <div class="mt-3">
+      <div class="flex items-center justify-between mb-1">
+        <h4 class="text-sm font-bold">저장된 녹화 파일</h4>
+        <button id="vid-refresh" class="px-2 py-1 bg-gray-200 dark:bg-gray-700 rounded text-xs font-medium">↺ 새로고침</button>
+      </div>
+      <div class="rounded-lg border border-border-light dark:border-border-dark overflow-hidden">
+        <div class="max-h-[220px] overflow-y-auto custom-scrollbar">
+          <table class="w-full text-sm">
+            <thead class="bg-gray-100 dark:bg-gray-800 text-xs font-bold sticky top-0">
+              <tr><th class="px-2 py-2 text-left">파일명</th><th class="px-2 py-2 text-right">크기</th><th class="px-2 py-2 text-center">받기</th></tr>
+            </thead>
+            <tbody id="vid-filelist" class="divide-y divide-gray-200 dark:divide-gray-700">
+              <tr><td colspan="3" class="py-4 text-center text-text-light-secondary dark:text-dark-secondary">목록 없음</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 실시간 현황 (한글) -->
   <div class="bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
     <h3 class="text-base font-bold mb-2 flex items-center gap-2"><span class="material-icons text-primary">campaign</span> 실시간 현황</h3>

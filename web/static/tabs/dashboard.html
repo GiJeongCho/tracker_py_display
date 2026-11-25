@@ -22,6 +22,7 @@
           <select id="dash-model" class="mt-1 px-2 py-1.5 text-sm rounded border border-border-light dark:border-border-dark bg-background-light dark:bg-background-dark min-w-[200px]"></select>
         </div>
         <button id="dash-model-apply" class="px-3 py-2 bg-gray-300 dark:bg-gray-700 rounded text-sm font-medium">🔀 교체</button>
+        <button id="dash-model-reload" title="모델 목록 새로고침(폴더에 추가한 모델 반영)" class="px-3 py-2 bg-gray-200 dark:bg-gray-700 rounded text-sm font-medium">↻ 목록</button>
       </div>
     </div>
     <div id="dash-io-status" class="text-xs mt-2"></div>
@@ -33,7 +34,12 @@
     <div class="w-full xl:flex-1 min-w-0 bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
       <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
         <h2 class="text-base font-bold flex items-center gap-2"><span class="material-icons text-primary">videocam</span> 실시간 화면</h2>
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 flex-wrap">
+          <label class="text-xs flex items-center gap-1" title="탐지 신뢰도 임계(conf). 낮추면 더 민감(약한 탐지도 통과·오탐↑), 높이면 확실한 것만.">
+            🎯 conf
+            <input id="dash-conf" type="range" min="0.05" max="0.9" step="0.01" value="0.3" class="w-24 align-middle">
+            <span id="dash-conf-val" class="font-mono w-8 inline-block text-right text-primary">0.30</span>
+          </label>
           <label class="text-xs flex items-center gap-1"><input id="trail-toggle" type="checkbox" class="w-4 h-4" checked> 이동 경로</label>
           <label class="text-xs flex items-center gap-1"><input id="compare-toggle" type="checkbox" class="w-4 h-4"> 처리 전/후</label>
         </div>
@@ -90,18 +96,57 @@
         </table>
       </div>
 
-      <!-- 상세표 (높이 제한 + 스크롤, 헤더 고정) -->
-      <div class="rounded-lg border border-border-light dark:border-border-dark overflow-hidden">
-        <div class="max-h-[360px] overflow-y-auto custom-scrollbar">
+      <!-- 상세표 (피아별 분리): 적(위) → 미식별(중간) → 아군(아래) -->
+      <div class="max-h-[440px] overflow-y-auto custom-scrollbar flex flex-col gap-3">
+
+        <!-- 적 -->
+        <div class="rounded-lg border-2 border-red-500/60 overflow-hidden">
+          <div class="flex items-center justify-between px-3 py-1.5 bg-red-500 text-white text-xs font-bold">
+            <span class="flex items-center gap-1"><span class="material-icons text-sm">gps_fixed</span> 적</span>
+            <span id="dash-count-enemy" class="px-1.5 py-0.5 rounded bg-white/25">0</span>
+          </div>
           <table class="w-full text-sm text-center">
-            <thead class="bg-gray-100 dark:bg-gray-800 text-xs font-bold sticky top-0">
-              <tr><th class="px-2 py-2">추적 ID</th><th class="px-2 py-2">전차 종류</th><th class="px-2 py-2">좌표</th><th class="px-2 py-2">속도(px/f)</th></tr>
+            <thead class="bg-red-50 dark:bg-red-900/30 text-xs font-bold">
+              <tr><th class="px-2 py-1.5">ID</th><th class="px-2 py-1.5">종류</th><th class="px-2 py-1.5">상태</th><th class="px-2 py-1.5">좌표</th><th class="px-2 py-1.5">속도</th></tr>
             </thead>
-            <tbody id="dash-tbody" class="divide-y divide-gray-200 dark:divide-gray-700">
-              <tr><td colspan="4" class="py-8 text-text-light-secondary dark:text-dark-secondary">추적된 객체 없음</td></tr>
+            <tbody id="dash-tbody-enemy" class="divide-y divide-gray-200 dark:divide-gray-700">
+              <tr><td colspan="5" class="py-3 text-text-light-secondary dark:text-dark-secondary">접촉 없음</td></tr>
             </tbody>
           </table>
         </div>
+
+        <!-- 미식별 -->
+        <div class="rounded-lg border border-gray-400/60 overflow-hidden">
+          <div class="flex items-center justify-between px-3 py-1.5 bg-gray-400 dark:bg-gray-600 text-white text-xs font-bold">
+            <span class="flex items-center gap-1"><span class="material-icons text-sm">help_outline</span> 미식별</span>
+            <span id="dash-count-unknown" class="px-1.5 py-0.5 rounded bg-white/25">0</span>
+          </div>
+          <table class="w-full text-sm text-center">
+            <thead class="bg-gray-100 dark:bg-gray-800 text-xs font-bold">
+              <tr><th class="px-2 py-1.5">ID</th><th class="px-2 py-1.5">종류</th><th class="px-2 py-1.5">상태</th><th class="px-2 py-1.5">좌표</th><th class="px-2 py-1.5">속도</th></tr>
+            </thead>
+            <tbody id="dash-tbody-unknown" class="divide-y divide-gray-200 dark:divide-gray-700">
+              <tr><td colspan="5" class="py-3 text-text-light-secondary dark:text-dark-secondary">없음</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 아군 -->
+        <div class="rounded-lg border-2 border-blue-500/60 overflow-hidden">
+          <div class="flex items-center justify-between px-3 py-1.5 bg-blue-500 text-white text-xs font-bold">
+            <span class="flex items-center gap-1"><span class="material-icons text-sm">shield</span> 아군</span>
+            <span id="dash-count-friendly" class="px-1.5 py-0.5 rounded bg-white/25">0</span>
+          </div>
+          <table class="w-full text-sm text-center">
+            <thead class="bg-blue-50 dark:bg-blue-900/30 text-xs font-bold">
+              <tr><th class="px-2 py-1.5">ID</th><th class="px-2 py-1.5">종류</th><th class="px-2 py-1.5">상태</th><th class="px-2 py-1.5">좌표</th><th class="px-2 py-1.5">속도</th></tr>
+            </thead>
+            <tbody id="dash-tbody-friendly" class="divide-y divide-gray-200 dark:divide-gray-700">
+              <tr><td colspan="5" class="py-3 text-text-light-secondary dark:text-dark-secondary">없음</td></tr>
+            </tbody>
+          </table>
+        </div>
+
       </div>
     </div>
   </div>
