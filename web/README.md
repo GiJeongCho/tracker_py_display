@@ -14,19 +14,49 @@ cd src/v1 && python main.py                 # http://localhost:8886  (API + MJPE
 cd tracker_py_display/web && node server.js     # http://localhost:8887
 ```
 > 프런트 서버는 Node 내장 모듈만 사용(설치 불필요). 포트 변경: `FRONT_PORT=9000 node server.js`
+>
+> **폐쇄망 OK** — 화면은 인터넷을 전혀 쓰지 않습니다. 글꼴·아이콘·Tailwind CSS·차트·지도가 모두 이 폴더 안의 파일입니다
+> (아래 [오프라인 자산](#오프라인-자산-폐쇄망) 참고).
 
 브라우저에서 **http://localhost:8887** 접속. 프런트↔백엔드는 **완전히 분리**된 두 서버입니다.
 백엔드 주소는 `static/config.js`(`window.NIT_BACKEND`) 또는 화면 사이드바 **백엔드 설정**에서 바꿉니다.
+
+### 라벨링 (사이드바 1·영상 · 2·구간 · 3·라벨링 · 4·데이터셋)
+
+엣지에서도 라벨링을 할 수 있게 학습 파이프라인의 1~4 단계를 대시보드에 붙였습니다.
+화면은 **NIT_train 프런트(`NIT_train_front`)를 그대로** 씁니다 — 이 서버가 그 폴더를 `/label/` 에서
+엣지판(학습·모델·증강·데이터 탭 제외)으로 서빙하고, 사이드바 1~4 가 iframe 으로 띄웁니다(`tabs/labeling.js`).
+iframe 은 다른 탭으로 가도 남아 있어 작업 중이던 화면이 유지됩니다.
+
+API 는 NIT_train 을 **엣지 모드**로 띄웁니다(학습·모델 API 없음).
+
+```bash
+# 3) 라벨링 API (별도 프로세스, Python) — NIT_train
+cd ../NIT_train/src/v1 && NIT_TRAIN_EDGE=1 python main.py    # http://localhost:8888
+```
+
+| 환경변수 (프런트 서버) | 기본값 | 설명 |
+|---|---|---|
+| `NIT_LABEL_FRONT_DIR` | 저장소 옆 `NIT_train_front` (`C:\project\NIT_train_front`) | 라벨링 화면 폴더 |
+| `NIT_LABEL_API` | `""` (= 접속 호스트:8888) | 라벨링 API(NIT_train) 주소. 화면 오른쪽 위 API 칩에서도 바꿀 수 있음 |
+
+> 프런트 서버를 켜면 `[front] 라벨링 화면 /label/ ← <폴더>` 줄에 찾은 위치가 나옵니다(못 찾으면 `없음!`).
+> Docker 이미지(`nit-web`)에는 아직 `NIT_train_front` 가 들어가지 않습니다 — 지금은 로컬 실행에서만 동작합니다.
 
 ## 구조 (nit_v25 스타일 SPA)
 
 ```
 web/
-  server.js                  전용 프런트 서버(Node.js, :8887, 의존성 없음)
+  server.js                  전용 프런트 서버(Node.js, :8887, 의존성 없음) + /label/ 에 NIT_train_front 엣지판
   index.html                 SPA 셸(사이드바 + #main-content)
+  package.json               오프라인 자산 재생성용 개발 도구(실행에는 불필요)
+  tailwind.config.js         Tailwind 테마(색상·글꼴) + 클래스 검색 대상
+  scripts/vendor.mjs         node_modules → static/vendor 복사
   static/
     config.js                window.NIT_BACKEND (백엔드 주소)
     css/styles.css
+    css/tailwind.css         미리 빌드한 Tailwind (생성물 — 직접 수정 금지, 원본 tailwind.src.css)
+    vendor/                  로컬 라이브러리: leaflet, chartjs, material-icons, fonts(나눔고딕·Roboto)
     js/
       app.js                 진입점: 공통 초기화 → tab-loader → 탭 모듈 동적 import
       utils/tab-loader.js    /static/tabs/{tab}.html 을 fetch 해 주입
@@ -38,11 +68,37 @@ web/
         dashboard.js         라이브 + 입력/모델 + 전처리 + 탐지·추적 표
         control.js           성능·지연 + 물체·속도벡터 + 파라미터 조정
         analytics.js         분석·시각화(Chart.js): 성능 추이/종류·속력·위치 분포 + 종류별 통계
+        labeling.js          라벨링 1~4: /label/(NIT_train_front 엣지판)을 iframe 으로 띄우고 사이드바 강조 동기화
     tabs/
       dashboard.html, control.html, analytics.html
 ```
 
-> 분석·시각화 탭은 `index.html` 의 Chart.js CDN(`chart.umd.min.js`)을 사용한다.
+> 분석·시각화 탭은 `index.html` 이 불러오는 로컬 Chart.js(`static/vendor/chartjs/chart.umd.js`)를 사용한다.
+
+## 오프라인 자산 (폐쇄망)
+
+예전에는 Google Fonts·Tailwind CDN·jsDelivr 를 불러왔지만, 지금은 모두 저장소 안 파일이라 인터넷 없이 똑같이 보입니다.
+
+| 자산 | 위치 | 버전 · 라이선스 |
+|---|---|---|
+| Tailwind CSS | `static/css/tailwind.css` (빌드 결과) | tailwindcss 3.4.17 · MIT |
+| Chart.js | `static/vendor/chartjs/` | 4.4.1 · MIT |
+| Leaflet | `static/vendor/leaflet/` | 1.9.4 · BSD-2 |
+| Material Icons | `static/vendor/material-icons/` | material-icons 1.13.14 · Apache-2.0 |
+| 나눔고딕 400/700/800, Roboto 400/500/700 | `static/vendor/fonts/` | @fontsource 5.3.0 · OFL-1.1 |
+
+**Tailwind 클래스를 새로 쓰면 CSS 를 다시 빌드해야 화면에 반영됩니다.** (예전 CDN 은 브라우저에서 즉석 생성했지만 이제는 미리 만든 CSS 만 씁니다.)
+
+```bash
+cd tracker_py_display/web
+npm install          # 최초 1회 (인터넷 되는 PC에서). node_modules/ 는 git 제외
+npm run build:css    # static/css/tailwind.css 재생성 → 커밋
+```
+
+- 클래스는 `index.html`, `static/tabs/**/*.html`, `static/js/**/*.js` 에서 **완성된 문자열**로만 찾습니다. `'bg-' + color` 처럼 조각내면 빠지므로 `fac === 'enemy' ? 'bg-red-500' : 'bg-blue-500'` 처럼 통째로 씁니다.
+- 테마 색상·글꼴은 `tailwind.config.js` 에 있습니다(예전 `index.html` 의 `tailwind.config` 를 옮김).
+- `tailwind.css` 는 `index.html` 에서 `styles.css` **뒤에** 둡니다 — CDN 시절과 같은 우선순위(같은 명시도면 Tailwind 가 이김)를 지키기 위해서입니다.
+- 라이브러리 버전을 올릴 때: `package.json` 버전 수정 → `npm install` → `npm run build`(= `vendor` + `build:css`) → `static/` 변경분 커밋.
 
 ## API 사용법 (다른 프런트에서도 이대로 쓰면 됩니다)
 

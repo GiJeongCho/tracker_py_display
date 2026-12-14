@@ -1,19 +1,66 @@
 <div class="flex flex-col gap-4">
   <div class="bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
-    <h2 class="text-lg font-bold mb-2">예상 도착시각 · 간이 추정</h2>
-    <p class="text-xs text-text-light-secondary dark:text-dark-secondary mb-4">현재 카메라 좌표를 출발지로, 선택한 역·장소를 목적지로 사용합니다. 관측한 트랙 속도와 촬영 높이로 간이 추정하며, 카메라 바로 아래가 물체의 현재 위치라고 가정합니다. 수평 화각 60°, 수직 촬영·평탄 지형·고정 카메라를 가정하고 실제 화각, 카메라 움직임, 진행 방향, 도로·지형은 반영하지 않습니다.</p>
+    <h2 class="text-lg font-bold mb-1">상황도</h2>
+    <p class="text-xs text-text-light-secondary dark:text-dark-secondary mb-3">인터넷 없이 미리 만들어 둔 평면 지도(OpenStreetMap) 위에 화면(카메라)별 위치·시야, 표적 위치·이동 궤적·진행방향(60초 뒤 위치), 목적지·경로를 표시합니다. 여러 화면이 같은 전차를 보면 표적 하나로 묶고, 각 화면이 잡은 위치를 가는 선으로 이어 보여 줍니다. 지형 음영·통행 비용은 오른쪽 위 레이어 단추에서 켭니다. 지도를 클릭하면 그 좌표를 카메라 위치나 장소 추가 칸에 넣을 수 있고, 역·장소 점(가까이 확대하면 보임)을 클릭하면 목적지로 선택됩니다.</p>
+    <div id="eta-map" class="w-full rounded border border-border-light dark:border-border-dark" style="height: 60vh; min-height: 380px;"></div>
+  </div>
+
+  <div class="bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
+    <h2 class="text-lg font-bold mb-1">① 화면별 카메라 자세</h2>
+    <p class="text-xs text-text-light-secondary dark:text-dark-secondary mb-3">화면(CCTV·UAV·TOD·드론)마다 카메라 위치·고도·방위·하향각·화각을 넣으면, 그 화면의 트랙 중심 픽셀을 지면으로 투영(ray-casting)해 위경도를 계산합니다. 자세는 서버에 저장되어 재시작해도 남습니다. 드론처럼 움직이는 카메라는 새 값으로 다시 적용하세요. 평탄 지형·짐벌 롤 0을 가정합니다.</p>
+    <div id="pose-cameras" class="flex flex-wrap gap-2 mb-3 text-xs" aria-label="화면별 자세 상태"></div>
+    <form id="eta-pose-form" class="space-y-3">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <label class="text-sm">화면(카메라)<select id="pose-channel" class="block w-full rounded border p-2 text-black"></select></label>
+        <label class="text-sm">카메라 위도<input id="pose-lat" type="number" min="-90" max="90" step="any" required class="block w-full rounded border p-2 text-black"></label>
+        <label class="text-sm">카메라 경도<input id="pose-lon" type="number" min="-180" max="180" step="any" required class="block w-full rounded border p-2 text-black"></label>
+        <!-- 이름 옆 연한 글씨 = 흔히 쓰는 값 범위, 마우스를 올리면(title) 뜻 설명 -->
+        <label class="text-sm" title="카메라가 표적이 있는 지면보다 몇 m 위에 있는지 (AGL = Above Ground Level, 해발고도 아님). 고정 CCTV·TOD 는 설치 높이">고도 AGL (m) <span class="text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap">CCTV 5~30 · 드론 50~3000</span><input id="pose-alt" type="number" min="0.001" step="any" required class="block w-full rounded border p-2 text-black"></label>
+        <label class="text-sm" title="카메라가 바라보는 수평 방향. 북쪽에서 시계방향으로 잰 각도 (0=북, 90=동, 180=남, 270=서)">카메라 방위 (°, 0=북·90=동) <span class="text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap">0~360</span><input id="pose-azimuth" type="number" min="0" max="359.999" step="any" required class="block w-full rounded border p-2 text-black"></label>
+        <label class="text-sm" title="카메라가 수평선에서 아래로 숙인 각도 (0=수평선 정면, 90=바로 아래). 수직 화각의 절반보다 작으면 화면 위쪽이 하늘을 봐서 그 부분의 트랙은 위치를 못 구합니다">짐벌 하향각 (°, 90=수직) <span class="text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap">보통 30~60 · 바로 아래 90</span><input id="pose-depression" type="number" min="0.001" max="90" step="any" required class="block w-full rounded border p-2 text-black"></label>
+        <label class="text-sm" title="카메라 화면 왼쪽 끝~오른쪽 끝이 이루는 각도. 줌을 당기면 작아집니다 (카메라 사양서의 HFOV, 줌 배율마다 다름)">수평 화각 FOV (°) <span class="text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap">광각 60~90 · 줌 3~30</span><input id="pose-hfov" type="number" min="0.001" max="179.999" step="any" required class="block w-full rounded border p-2 text-black"></label>
+        <label class="text-sm" title="카메라 화면 위 끝~아래 끝이 이루는 각도. 비우면 수평 화각과 영상 가로세로 비율로 계산합니다 (4:3 영상이면 수평 화각의 약 3/4)">수직 화각 (°, 선택) <span class="text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap">보통 수평의 약 3/4</span><input id="pose-vfov" type="number" min="0.001" max="179.999" step="any" placeholder="비우면 자동" class="block w-full rounded border p-2 text-black"></label>
+      </div>
+      <div class="flex flex-wrap gap-2 items-center">
+        <button type="submit" class="px-4 py-2 bg-primary hover:bg-orange-600 text-white rounded font-medium">자세 적용</button>
+        <button type="button" id="pose-clear" class="px-4 py-2 bg-gray-200 dark:bg-gray-700 rounded font-medium">해제</button>
+        <span id="pose-status" class="text-sm" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+  </div>
+
+  <div class="bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
+    <h2 class="text-lg font-bold mb-1">② 표적 지상 위치·속도 (여러 화면 합침)</h2>
+    <p class="text-xs text-text-light-secondary dark:text-dark-secondary mb-3">자세를 넣은 화면들의 트랙을 합칩니다. 시야가 겹쳐 같은 전차가 여러 화면에 잡히면 위치(속도가 나왔으면 속도도)가 오차 범위 안에서 맞는 트랙끼리 <b>표적 하나</b>로 묶고, 위치·속도는 화면별 오차로 가중 평균합니다. 같은 화면의 두 트랙, 적·아군이 다른 트랙은 묶지 않습니다. 한 화면에서 사라진 표적이 근처 다른 화면에 나타나면 같은 번호를 이어 씁니다. 1초·5회 이상 관측해야 ETA에 사용합니다.</p>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-center">
+        <thead class="bg-gray-100 dark:bg-gray-800 text-xs font-bold"><tr>
+          <th class="px-2 py-2">표적</th><th class="px-2 py-2">종류</th><th class="px-2 py-2">관측 화면 (트랙)</th><th class="px-2 py-2">위도</th><th class="px-2 py-2">경도</th>
+          <th class="px-2 py-2">속도(km/h)</th><th class="px-2 py-2">진행방향(°)</th><th class="px-2 py-2">위치 오차(m)</th><th class="px-2 py-2">상태</th>
+        </tr></thead>
+        <tbody id="geo-tracks"><tr><td colspan="9" class="py-6 text-text-light-secondary dark:text-dark-secondary">화면별 카메라 자세를 입력하면 표시됩니다</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
+    <h2 class="text-lg font-bold mb-1">③ 도착시각 추정 · ④ 지형 경로</h2>
+    <p class="text-xs text-text-light-secondary dark:text-dark-secondary mb-3">여러 표적을 한 목적지로 한 번에 추정하고 빨리 도착하는 순으로 보여 줍니다(표적을 고르지 않으면 지금 보이는 표적 전체). 직선 ETA는 현재 속도로 목적지를 향해 곧장 간다고 가정합니다. 지형 경로는 선계산 코스트맵에서 A*로 찾은 경로의 환산 거리(구간 길이 × 지형 비용)를 같은 속도로 나누며, 표적마다 수 초가 걸릴 수 있습니다.</p>
     <form id="eta-form" class="space-y-3">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <label class="text-sm">관측 중인 트랙 ID<select id="eta-track" required class="block w-full rounded border p-2 text-black"><option value="">트랙 선택</option></select></label>
-        <label class="text-sm">촬영 높이 AGL (m)<input id="eta-altitude" type="number" min="0.001" step="any" required class="block w-full rounded border p-2 text-black"></label>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <fieldset class="text-sm"><legend class="mb-1">현재 카메라 위치 (출발지)</legend><div class="grid grid-cols-2 gap-2"><label>위도<input id="eta-camera-lat" type="number" min="-90" max="90" step="any" required placeholder="위도" class="block w-full rounded border p-2 text-black"></label><label>경도<input id="eta-camera-lon" type="number" min="-180" max="180" step="any" required placeholder="경도" class="block w-full rounded border p-2 text-black"></label></div></fieldset>
+        <div class="text-sm">
+          <div class="flex items-center gap-2">표적 <span id="eta-object-count" class="text-xs text-text-light-secondary dark:text-dark-secondary"></span>
+            <button type="button" id="eta-select-all" class="px-2 py-1 text-xs bg-gray-200 dark:bg-gray-700 rounded">전체 선택</button>
+            <button type="button" id="eta-select-none" class="px-2 py-1 text-xs bg-gray-200 dark:bg-gray-700 rounded">선택 해제</button>
+          </div>
+          <div id="eta-objects" class="mt-1 rounded border border-border-light dark:border-border-dark p-2 overflow-y-auto space-y-1" style="max-height: 11rem;" role="group" aria-label="추정할 표적"></div>
+        </div>
         <label class="text-sm">목적지 검색<input id="eta-target-search" type="search" placeholder="예: 강남" class="block w-full rounded border p-2 text-black"><select id="eta-target" required class="block w-full rounded border p-2 mt-1 text-black"><option value="">목적지 선택</option></select></label>
       </div>
-      <button type="submit" class="px-4 py-2 bg-primary hover:bg-orange-600 text-white rounded font-medium">도착시각 추정</button>
+      <label class="text-sm flex items-center gap-2"><input id="eta-use-costmap" type="checkbox"> 지형 코스트맵 경로(A*)도 계산 <span id="costmap-status" class="text-xs text-text-light-secondary dark:text-dark-secondary"></span></label>
+      <button type="submit" id="eta-submit" class="px-4 py-2 bg-primary hover:bg-orange-600 text-white rounded font-medium">도착시각 추정</button>
     </form>
-    <div id="eta-result" class="mt-4 text-sm" role="status" aria-live="polite"></div>
+    <div id="eta-result" class="mt-4 text-sm space-y-2" role="status" aria-live="polite"></div>
     <form id="eta-location-form" class="mt-5 space-y-2 border-t border-border-light dark:border-border-dark pt-4">
       <h3 class="text-sm font-bold">목록에 없는 장소 추가</h3>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-2">

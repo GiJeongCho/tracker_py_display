@@ -52,6 +52,138 @@ input[type=range] { accent-color: #ff8c00; }
   background: var(--surface, #1e1e1e);
 }
 
+/* ETA 상황도 (Leaflet) — 컨트롤·툴팁이 다크 모드 본문색(밝은 글자)을 물려받지 않게 글자색 고정 */
+/* 바탕 회색 = 지도 자료가 없는 곳(배경지도 범위·OSM 추출 경계 밖). 자료가 있는 육지는 eta-basemap.js 가 칠한다 */
+.leaflet-container.nit-map { background: #d6dae0; color: #111827; font-family: inherit; }
+/* 평면 지도 지명 (eta-basemap.js — 글자 크기를 바꾸면 LABEL_PX 도 맞출 것) */
+.leaflet-marker-icon.nit-place-icon { background: none; border: none; }
+.nit-place {
+  position: absolute; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none;
+  font-size: 11px; line-height: 1; color: #374151;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;
+}
+.nit-place-admin4 { font-size: 14px; font-weight: 800; color: #4c3d63; letter-spacing: .08em; }
+.nit-place-admin6 { font-size: 12px; font-weight: 700; color: #57476f; }
+.nit-place-admin7 { color: #6b5b83; }
+.nit-place-city { font-size: 13px; font-weight: 800; color: #3f3a4a; }
+.nit-place-town { font-weight: 700; }
+.nit-place-suburb { font-size: 10px; font-weight: 700; color: #6b7280; }
+.nit-place-quarter { font-size: 10px; color: #6b7280; }
+.nit-place-village { font-size: 10px; color: #78716c; }
+.nit-place-peak { font-size: 10px; color: #7c5e3c; }
+.nit-place-peak::before { content: "▲ "; font-size: 8px; }
+.leaflet-container.nit-map .leaflet-control-attribution { font-size: 10px; background: rgba(255, 255, 255, .75); }
+.nit-map-legend, .nit-map-coord {
+  background: rgba(255, 255, 255, .92); padding: 6px 8px; border-radius: 6px;
+  font-size: 11px; line-height: 1.5; box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+}
+.nit-map-coord { font-variant-numeric: tabular-nums; }
+.nit-swatch { display: inline-block; width: 12px; height: 8px; margin-right: 6px; border-radius: 2px; vertical-align: middle; }
+.leaflet-tooltip.nit-map-label {
+  padding: 1px 5px; font-size: 11px; font-weight: 700; color: #fff;
+  background: rgba(17, 24, 39, .8); border: none; box-shadow: none;
+}
+.leaflet-tooltip.nit-map-label::before { display: none; }
+.nit-map-popup { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+/* Tailwind preflight 의 [type=button] 배경 초기화보다 우선하도록 선택자 2단 */
+.nit-map-popup .nit-map-btn { padding: 3px 8px; border-radius: 4px; background: #ff8c00; color: #fff; font-weight: 600; }
+.nit-map-popup .nit-map-btn:hover { background: #ea580c; }
+
 /* 슬라이드인 (알림) */
 @keyframes slide-in { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 .animate-slide-in { animation: slide-in .3s ease-out; }
+
+/* ── 다중 화면 (대시보드) ───────────────────────────────────────────────
+   버튼은 선택자 2단으로 쓴다: tailwind.css(preflight)가 이 파일 뒤에 로드돼 button 배경을 지운다. */
+.mv-grid { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) { .mv-grid { grid-template-columns: minmax(0, 1fr) !important; } }
+.mv-grid.focus .mv-tile:not(.focused) { display: none; }
+
+.mv-tile {
+  display: flex; flex-direction: column; min-width: 0; overflow: hidden; cursor: pointer;
+  background: #fff; border: 1px solid #d1d5db; border-radius: 8px;
+}
+.dark .mv-tile { background: #1e1e1e; border-color: #333; }
+.mv-tile.selected { border-color: #ff8c00; box-shadow: 0 0 0 1px #ff8c00; }
+
+.mv-head { display: flex; align-items: center; gap: 6px; padding: 4px 6px; font-size: 12px; min-width: 0; }
+.mv-dot { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; flex: none; }
+.mv-dot.on { background: #22c55e; }
+.mv-dot.wait { background: #eab308; }
+.mv-id { font-weight: 800; color: #ff8c00; flex: none; }
+.mv-name { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-kind { flex: none; font-size: 10px; font-weight: 700; line-height: 1; padding: 3px 5px; border-radius: 4px; color: #fff; }
+.kind-cctv { background: #0891b2; }
+.kind-uav { background: #7c3aed; }
+.kind-tod { background: #dc2626; }
+.kind-drone { background: #16a34a; }
+.kind-other { background: #6b7280; }
+.mv-actions { display: flex; gap: 2px; flex: none; }
+.mv-tile .mv-icon { display: inline-flex; padding: 2px; border-radius: 4px; color: inherit; opacity: .7; background: transparent; }
+.mv-tile .mv-icon:hover { opacity: 1; background: rgba(127, 127, 127, .2); }
+.mv-tile .mv-icon.active { opacity: 1; color: #ff8c00; }
+.mv-icon .material-icons { font-size: 16px; }
+.mv-compare-btn { display: none !important; }
+.mv-tile.focused .mv-compare-btn { display: inline-flex !important; }
+
+.mv-video { position: relative; background: #0b0f14; aspect-ratio: 4 / 3; }
+.mv-video.compare { aspect-ratio: 8 / 3; }
+.mv-frames { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.mv-video.compare .mv-frames { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.mv-frames img { width: 100%; height: 100%; object-fit: contain; display: block; min-width: 0; }
+.mv-frames img:not([src]) { visibility: hidden; }
+.mv-img-before { display: none !important; }
+.mv-video.compare .mv-img-before { display: block !important; }
+.mv-idle {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 12px; text-align: center; font-size: 12px; color: #9ca3af;
+}
+.mv-panel {
+  position: absolute; inset: 0; z-index: 6; overflow: auto; cursor: default;
+  padding: 8px 10px; font-size: 12px; color: #e5e7eb; background: rgba(17, 24, 39, .96);
+}
+.mv-panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.mv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+.mv-row .grow { flex: 1; min-width: 120px; }
+.mv-row .lbl { flex: none; width: 34px; color: #9ca3af; }
+.mv-row label { display: inline-flex; align-items: center; gap: 4px; }
+.mv-sec { margin: 8px 0 4px; font-weight: 700; color: #ffb347; border-top: 1px solid #374151; padding-top: 6px; }
+.mv-sub { font-size: 11px; font-weight: 400; color: #9ca3af; word-break: break-all; }
+.mv-panel input[type=text], .mv-panel select {
+  background: #111827; color: #e5e7eb; border: 1px solid #374151; border-radius: 4px; padding: 3px 6px; font-size: 12px; min-width: 0;
+}
+.mv-panel .mono { font-family: monospace; color: #ff8c00; width: 34px; text-align: right; }
+.mv-msg { min-height: 16px; font-weight: 600; }
+.mv-msg.ok { color: #4ade80; }
+.mv-msg.err { color: #f87171; }
+
+.mv-tile .mv-btn, .mv-bar .mv-btn {
+  padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  color: #fff; background: #4b5563;
+}
+.mv-tile .mv-btn:hover, .mv-bar .mv-btn:hover { filter: brightness(1.1); }
+.mv-tile .mv-btn.primary, .mv-bar .mv-btn.primary { background: #ff8c00; }
+.mv-tile .mv-btn.blue { background: #2563eb; }
+.mv-tile .mv-btn.danger { background: #b91c1c; }
+.mv-bar .mv-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.mv-foot { padding: 4px 6px; font-size: 11px; line-height: 1.4; border-top: 1px solid #e5e7eb; }
+.dark .mv-foot { border-color: #333; }
+.mv-model { display: flex; align-items: center; gap: 3px; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dark .mv-model { color: #9ca3af; }
+.mv-model .material-icons { font-size: 13px; }
+.mv-perf { display: flex; flex-wrap: wrap; gap: 0 10px; font-family: monospace; }
+.mv-warn { color: #d97706; font-weight: 700; }
+
+.sys-chip { font-size: 11px; padding: 3px 8px; border-radius: 999px; white-space: nowrap; background: #f3f4f6; }
+.dark .sys-chip { background: #2a2a2a; }
+.sys-chip.hot { background: #fde68a; color: #92400e; }
+
+/* ── 라벨링(1~4): 사이드바 구분 제목 + NIT_train 프런트 iframe ─────────────── */
+.nav-section {
+  margin-top: 10px; padding: 10px 12px 2px; border-top: 1px solid #e5e7eb;
+  font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #6b7280; white-space: nowrap;
+}
+.dark .nav-section { border-color: #333; color: #9ca3af; }
+/* NIT_train 프런트는 자체 다크 테마라 테마와 무관하게 어두운 바탕으로 둔다(로딩 중 깜빡임 방지). */
+.label-frame { display: block; width: 100%; height: 100%; border: 0; border-radius: 10px; background: #0e1116; }

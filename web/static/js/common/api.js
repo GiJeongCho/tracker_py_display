@@ -10,6 +10,13 @@ export const api = {
   base,
   url: (p) => base() + p,
   mjpeg: (feed) => base() + '/video_feed/' + feed + '?t=' + Date.now(),
+  // 화면(채널)별 MJPEG — WebSocket 을 못 쓸 때의 대안
+  channelMjpeg: (ch, feed) => base() + `/api/channels/${encodeURIComponent(ch)}/video/${feed}?t=` + Date.now(),
+  // http(s)://호스트 → ws(s)://호스트
+  wsUrl: (p) => {
+    const b = base() || (location.protocol + '//' + location.host);
+    return b.replace(/^http/i, 'ws') + p;
+  },
 
   async get(p) {
     const r = await fetch(base() + p, { cache: 'no-store' });
@@ -22,6 +29,21 @@ export const api = {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body || {}),
       });
+      return { ok: r.ok, data: await r.json().catch(() => ({})) };
+    } catch (e) { return { ok: false, data: { error: String(e) } }; }
+  },
+  async patch(p, body) {
+    try {
+      const r = await fetch(base() + p, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body || {}),
+      });
+      return { ok: r.ok, data: await r.json().catch(() => ({})) };
+    } catch (e) { return { ok: false, data: { error: String(e) } }; }
+  },
+  async del(p) {
+    try {
+      const r = await fetch(base() + p, { method: 'DELETE' });
       return { ok: r.ok, data: await r.json().catch(() => ({})) };
     } catch (e) { return { ok: false, data: { error: String(e) } }; }
   },

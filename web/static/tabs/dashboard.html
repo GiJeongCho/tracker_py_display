@@ -1,69 +1,36 @@
 <div class="flex flex-col gap-4">
 
-  <!-- 입력 바 -->
-  <div class="bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
-    <div class="flex flex-wrap items-end gap-3">
-      <div>
-        <input type="file" id="dash-file" accept="video/*" class="hidden">
-        <button id="dash-upload" class="px-3 py-2 bg-primary hover:bg-orange-600 text-white rounded text-sm font-medium flex items-center gap-1">
-          <span class="material-icons text-base">upload</span> 파일 업로드
-        </button>
-      </div>
-      <div class="flex-1 min-w-[220px]">
-        <label class="text-xs text-text-light-secondary dark:text-dark-secondary">RTSP / HTTP / 서버경로 / 카메라(0)</label>
-        <input id="dash-src" type="text" placeholder="rtsp://…  또는  0  또는  경로"
-               class="w-full mt-1 px-2 py-1.5 text-sm rounded border border-border-light dark:border-border-dark bg-background-light dark:bg-background-dark">
-      </div>
-      <button id="dash-source" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded text-sm font-medium">▶ 소스 적용</button>
-      <button id="dash-reset" class="px-3 py-2 bg-gray-300 dark:bg-gray-700 rounded text-sm font-medium">⏹ 중지</button>
-      <div class="flex items-end gap-2">
-        <div>
-          <label class="text-xs text-text-light-secondary dark:text-dark-secondary">탐지 모델</label>
-          <select id="dash-model" class="mt-1 px-2 py-1.5 text-sm rounded border border-border-light dark:border-border-dark bg-background-light dark:bg-background-dark min-w-[200px]"></select>
-        </div>
-        <button id="dash-model-apply" class="px-3 py-2 bg-gray-300 dark:bg-gray-700 rounded text-sm font-medium">🔀 교체</button>
-        <button id="dash-model-reload" title="모델 목록 새로고침(폴더에 추가한 모델 반영)" class="px-3 py-2 bg-gray-200 dark:bg-gray-700 rounded text-sm font-medium">↻ 목록</button>
-      </div>
+  <!-- 다중 화면 바: 배치·화면 추가 + 시스템 성능 -->
+  <div class="mv-bar bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark px-4 py-3">
+    <div class="flex flex-wrap items-center gap-3">
+      <h2 class="text-base font-bold flex items-center gap-2"><span class="material-icons text-primary">grid_view</span> 다중 화면</h2>
+      <label class="text-xs flex items-center gap-1">배치
+        <select id="mv-layout" class="px-2 py-1 text-xs rounded border border-border-light dark:border-border-dark bg-background-light dark:bg-background-dark">
+          <option value="auto">자동</option><option value="1">1열</option><option value="2">2열 (2×2)</option>
+          <option value="3">3열 (3×3)</option><option value="4">4열 (4×4)</option>
+        </select>
+      </label>
+      <button id="mv-add" class="mv-btn primary flex items-center gap-1"><span class="material-icons text-base">add</span> 화면 추가</button>
+      <span id="mv-count" class="text-xs font-mono text-text-light-secondary dark:text-dark-secondary">—</span>
+      <span id="mv-conn" class="text-xs text-text-light-secondary dark:text-dark-secondary"></span>
+      <div id="mv-sys" class="flex flex-wrap items-center gap-2 ml-auto"></div>
     </div>
-    <div id="dash-io-status" class="text-xs mt-2"></div>
+    <div id="mv-status" class="text-xs mt-1"></div>
   </div>
 
-  <!-- 라이브(왼쪽, 축소) + 탐지·추적 표(오른쪽) -->
+  <!-- 화면 그리드(왼쪽) + 선택 화면의 정찰 보고·추적 결과(오른쪽) -->
   <div class="flex flex-col xl:flex-row gap-4 items-start">
-    <!-- 라이브 -->
-    <div class="w-full xl:flex-1 min-w-0 bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
-      <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-        <h2 class="text-base font-bold flex items-center gap-2"><span class="material-icons text-primary">videocam</span> 실시간 화면</h2>
-        <div class="flex items-center gap-3 flex-wrap">
-          <label class="text-xs flex items-center gap-1" title="탐지 신뢰도 임계(conf). 낮추면 더 민감(약한 탐지도 통과·오탐↑), 높이면 확실한 것만.">
-            🎯 conf
-            <input id="dash-conf" type="range" min="0.05" max="0.9" step="0.01" value="0.3" class="w-24 align-middle">
-            <span id="dash-conf-val" class="font-mono w-8 inline-block text-right text-primary">0.30</span>
-          </label>
-          <label class="text-xs flex items-center gap-1"><input id="trail-toggle" type="checkbox" class="w-4 h-4" checked> 이동 경로</label>
-          <label class="text-xs flex items-center gap-1"><input id="compare-toggle" type="checkbox" class="w-4 h-4"> 처리 전/후</label>
-        </div>
-      </div>
-      <div id="live-wrap" class="grid grid-cols-1 gap-3">
-        <!-- 비교 시 원본(왼쪽) → 처리 후(오른쪽) 순서. 미비교 시 원본은 숨김 -->
-        <div id="cell-before" class="flex-col items-center" style="display:none">
-          <div class="text-sm font-semibold mb-1">처리 전 (원본)</div>
-          <img id="img-before" class="live-img" alt="원본 로딩 중…">
-        </div>
-        <div id="cell-after" class="flex flex-col items-center w-full">
-          <div id="after-title" class="text-sm font-semibold mb-1" style="display:none">처리 후</div>
-          <div class="relative w-full">
-            <img id="img-after" class="live-img" alt="처리 결과 로딩 중…">
-            <!-- 처리 단계 선택: 영상 상단에 작게 오버레이 -->
-            <div id="feed-buttons" class="feed-overlay"></div>
-          </div>
-        </div>
-      </div>
+    <div class="w-full xl:flex-1 min-w-0">
+      <div id="mv-grid" class="mv-grid"></div>
     </div>
 
-    <!-- 실시간 추적 결과 (오른쪽): 요약 카드 + 높이제한 스크롤 상세표 -->
-    <div class="w-full xl:w-[400px] flex-none bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
-      <!-- 정찰 보고 (자연어) : 실시간 추적 결과 위에 표시 -->
+    <div class="w-full xl:w-[380px] flex-none bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
+      <div class="flex items-center justify-between mb-3 gap-2">
+        <h2 class="text-base font-bold flex items-center gap-2"><span class="material-icons text-primary">radar</span> 선택 화면</h2>
+        <span id="sel-name" class="text-sm font-bold truncate">—</span>
+      </div>
+
+      <!-- 정찰 보고 (자연어) -->
       <div class="rounded-lg border border-primary/40 bg-primary/5 dark:bg-primary/10 overflow-hidden mb-3 p-3">
         <div class="flex items-center justify-between mb-2">
           <h3 class="text-sm font-bold flex items-center gap-1"><span class="material-icons text-primary text-base">description</span> 정찰 보고</h3>
@@ -73,8 +40,6 @@
           <p class="text-text-light-secondary dark:text-dark-secondary">표적 미식별 — 접촉 없음</p>
         </div>
       </div>
-
-      <h2 class="text-base font-bold mb-3 flex items-center gap-2"><span class="material-icons text-primary">radar</span> 실시간 추적 결과</h2>
 
       <!-- 요약 카드 -->
       <div class="rounded-lg border border-border-light dark:border-border-dark overflow-hidden mb-3">
@@ -98,8 +63,6 @@
 
       <!-- 상세표 (피아별 분리): 적(위) → 미식별(중간) → 아군(아래) -->
       <div class="max-h-[440px] overflow-y-auto custom-scrollbar flex flex-col gap-3">
-
-        <!-- 적 -->
         <div class="rounded-lg border-2 border-red-500/60 overflow-hidden">
           <div class="flex items-center justify-between px-3 py-1.5 bg-red-500 text-white text-xs font-bold">
             <span class="flex items-center gap-1"><span class="material-icons text-sm">gps_fixed</span> 적</span>
@@ -114,8 +77,6 @@
             </tbody>
           </table>
         </div>
-
-        <!-- 미식별 -->
         <div class="rounded-lg border border-gray-400/60 overflow-hidden">
           <div class="flex items-center justify-between px-3 py-1.5 bg-gray-400 dark:bg-gray-600 text-white text-xs font-bold">
             <span class="flex items-center gap-1"><span class="material-icons text-sm">help_outline</span> 미식별</span>
@@ -130,8 +91,6 @@
             </tbody>
           </table>
         </div>
-
-        <!-- 아군 -->
         <div class="rounded-lg border-2 border-blue-500/60 overflow-hidden">
           <div class="flex items-center justify-between px-3 py-1.5 bg-blue-500 text-white text-xs font-bold">
             <span class="flex items-center gap-1"><span class="material-icons text-sm">shield</span> 아군</span>
@@ -146,15 +105,43 @@
             </tbody>
           </table>
         </div>
-
       </div>
     </div>
   </div>
 
-  <!-- 전처리 제어 -->
+  <!-- 성능 현황: 화면별 처리 성능 + GPU 에 올라간 모델 -->
   <div class="bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
-    <h2 class="text-lg font-bold mb-3 flex items-center gap-2"><span class="material-icons text-primary">auto_fix_high</span> 전처리 제어</h2>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+    <h2 class="text-lg font-bold mb-1 flex items-center gap-2"><span class="material-icons text-primary">speed</span> 성능 현황</h2>
+    <p class="text-xs text-text-light-secondary dark:text-dark-secondary mb-3">
+      처리 = 실제로 처리한 초당 프레임(소스 속도를 따라감) · 여유 = 한 프레임 처리 시간 기준 최대 처리 속도 ·
+      지연 = 전처리~인코딩 한 프레임 전체 시간 · 같은 모델을 쓰는 화면은 GPU 에 한 번만 올려 함께 쓴다.
+    </p>
+    <div class="grid grid-cols-1 2xl:grid-cols-5 gap-4">
+      <div class="2xl:col-span-3 overflow-x-auto rounded-lg border border-border-light dark:border-border-dark">
+        <table class="w-full text-sm text-center whitespace-nowrap">
+          <thead class="bg-gray-100 dark:bg-gray-800 text-xs font-bold">
+            <tr><th class="px-2 py-2">화면</th><th class="px-2 py-2">모델</th><th class="px-2 py-2">처리 / 소스 fps</th>
+              <th class="px-2 py-2">여유 fps</th><th class="px-2 py-2">지연 ms</th><th class="px-2 py-2">탐지 ms</th>
+              <th class="px-2 py-2">추적</th><th class="px-2 py-2">드롭</th></tr>
+          </thead>
+          <tbody id="perf-tbody" class="divide-y divide-gray-200 dark:divide-gray-700"></tbody>
+        </table>
+      </div>
+      <div class="2xl:col-span-2 overflow-x-auto rounded-lg border border-border-light dark:border-border-dark">
+        <table class="w-full text-sm text-center whitespace-nowrap">
+          <thead class="bg-gray-100 dark:bg-gray-800 text-xs font-bold">
+            <tr><th class="px-2 py-2">GPU 에 올라간 모델</th><th class="px-2 py-2">사용 화면</th><th class="px-2 py-2" title="모델을 올리기 전후 GPU 여유 메모리 차이(다른 작업이 섞이면 오차가 있다)">GPU 메모리(추정)</th><th class="px-2 py-2">적재 시간</th></tr>
+          </thead>
+          <tbody id="model-tbody" class="divide-y divide-gray-200 dark:divide-gray-700"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 전처리 제어 (모든 화면 공통) -->
+  <div class="bg-surface-light dark:bg-surface-dark rounded-lg border border-border-light dark:border-border-dark p-4">
+    <h2 class="text-lg font-bold mb-1 flex items-center gap-2"><span class="material-icons text-primary">auto_fix_high</span> 전처리 제어 <span class="text-xs font-normal text-text-light-secondary dark:text-dark-secondary">(모든 화면 공통 · 화면 설정에서 '전처리 사용'을 끈 화면은 원본으로 탐지)</span></h2>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 mt-3">
       <label class="flex items-center justify-between gap-2 bg-background-light dark:bg-background-dark rounded-lg border border-border-light dark:border-border-dark px-3 py-2">
         <span class="text-sm">🌫️ 안개 제거</span><input id="pp-fog" type="checkbox" class="w-4 h-4"></label>
       <label class="flex items-center justify-between gap-2 bg-background-light dark:bg-background-dark rounded-lg border border-border-light dark:border-border-dark px-3 py-2">

@@ -13,6 +13,11 @@ class App {
       analytics: 'btn-analytics', report: 'btn-report', faction: 'btn-faction',
       models: 'btn-models',
     };
+    // 라벨링 1~4 는 탭 하나(iframe)의 화면 이동이라 일반 탭과 따로 둔다 (tabs/labeling.js).
+    this.labelButtonMap = {
+      videos: 'btn-lbl-videos', segments: 'btn-lbl-segments',
+      label: 'btn-lbl-label', datasets: 'btn-lbl-datasets',
+    };
   }
 
   async init() {
@@ -46,10 +51,36 @@ class App {
       const b = document.getElementById(btnId);
       if (b) b.addEventListener('click', () => this.switchTab(tab));
     });
+    Object.entries(this.labelButtonMap).forEach(([route, btnId]) => {
+      const b = document.getElementById(btnId);
+      if (b) b.addEventListener('click', () => this.openLabeling(route));
+    });
+  }
+
+  async openLabeling(route) {
+    if (this.currentTab && this.currentTab !== 'labeling') {
+      const prev = this.tabs[this.currentTab];
+      if (prev && prev.destroy) { try { prev.destroy(); } catch (e) { /* ignore */ } }
+    }
+    try {
+      const module = await import('./tabs/labeling.js');
+      this.tabs.labeling = module;
+      this.currentTab = 'labeling';
+      // iframe 안에서 화면이 바뀌어도 사이드바 강조가 따라가게 콜백을 넘긴다.
+      module.show(route, (r) => {
+        if (this.currentTab !== 'labeling') return;
+        this.resetAllTabButtons();
+        this.activateButton(this.labelButtonMap[r]);
+      });
+      this.resetAllTabButtons();
+      this.activateButton(this.labelButtonMap[route]);
+    } catch (error) {
+      console.error('Error opening labeling:', error);
+    }
   }
 
   resetAllTabButtons() {
-    Object.values(this.tabButtonMap).forEach((id) => {
+    [...Object.values(this.tabButtonMap), ...Object.values(this.labelButtonMap)].forEach((id) => {
       const b = document.getElementById(id);
       if (!b) return;
       b.classList.remove('bg-primary', 'text-white');
@@ -57,7 +88,10 @@ class App {
     });
   }
   activateTabButton(tab) {
-    const b = document.getElementById(this.tabButtonMap[tab]);
+    this.activateButton(this.tabButtonMap[tab]);
+  }
+  activateButton(btnId) {
+    const b = document.getElementById(btnId);
     if (!b) return;
     b.classList.remove('text-text-light-secondary', 'dark:text-dark-secondary', 'hover:bg-gray-200', 'dark:hover:bg-gray-700');
     b.classList.add('bg-primary', 'text-white');

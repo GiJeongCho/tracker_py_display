@@ -1,0 +1,18 @@
+{
+  "name": "nit-dashboard-web",
+  "private": true,
+  "description": "NIT 대시보드 프런트. 실행(node server.js)에는 설치가 필요 없다. 아래 스크립트는 폐쇄망용 로컬 자산(static/vendor, static/css/tailwind.css)을 다시 만들 때만 쓴다.",
+  "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.js -i static/css/tailwind.src.css -o static/css/tailwind.css --minify",
+    "vendor": "node scripts/vendor.mjs",
+    "build": "npm run vendor && npm run build:css"
+  },
+  "devDependencies": {
+    "@fontsource/nanum-gothic": "5.3.0",
+    "@fontsource/roboto": "5.3.0",
+    "chart.js": "4.4.1",
+    "leaflet": "1.9.4",
+    "material-icons": "1.13.14",
+    "tailwindcss": "3.4.17"
+  }
+}

@@ -1,31 +1,24 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" class="dark">
 <head>
 <meta charset="utf-8"/>
+<!-- 테마: 기본 다크. 라이트로 바꾸면 기억한다(localStorage nit_theme). 화면이 그려지기 전에 적용해 깜빡이지 않게 -->
+<script>try { if (localStorage.getItem('nit_theme') === 'light') document.documentElement.classList.remove('dark'); } catch (e) {}</script>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title>NIT V2.0 · 대시보드</title>
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Nanum+Gothic:wght@400;700;800&display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
-<script src="https://cdn.tailwindcss.com"></script>
-<script>
-  tailwind.config = {
-    darkMode: "class",
-    theme: { extend: { colors: {
-      primary: "#ff8c00",
-      "background-light": "#ffffff", "background-dark": "#121212",
-      "surface-light": "#ffffff", "surface-dark": "#1e1e1e",
-      "border-light": "#d1d5db", "border-dark": "#333333",
-      "text-light-primary": "#111827", "text-light-secondary": "#4b5563",
-      "text-dark-primary": "#e5e7eb", "text-dark-secondary": "#9ca3af",
-      // 실제 사용 클래스(dark:text-dark-primary / dark:text-dark-secondary)가
-      // 참조하는 색상 키. 이게 없으면 다크 모드에서 글자색이 지정되지 않아 안 보인다.
-      "dark-primary": "#e5e7eb", "dark-secondary": "#9ca3af",
-    }, fontFamily: { display: ["Nanum Gothic", "Roboto", "sans-serif"] } } },
-  };
-</script>
+<!-- 폐쇄망용: 글꼴·아이콘·CSS·차트·지도 모두 로컬 파일이다 (인터넷 요청 없음). 갱신 방법은 web/README.md "오프라인 자산" -->
+<link rel="stylesheet" href="/static/vendor/fonts/nanum-gothic/nanum-gothic.css">
+<link rel="stylesheet" href="/static/vendor/fonts/roboto/roboto.css">
+<link rel="stylesheet" href="/static/vendor/material-icons/material-icons.css">
+<!-- 지도 라이브러리 (도착시각 추정 탭 상황도) -->
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<script src="/static/vendor/leaflet/leaflet.js"></script>
 <link rel="stylesheet" href="/static/css/styles.css">
+<!-- Tailwind: tailwind.config.js 로 미리 빌드한 CSS. 예전 CDN 처럼 styles.css 뒤에 둬야 같은 우선순위가 된다.
+     새 클래스를 쓰면 `npm run build:css` 로 다시 만들 것 -->
+<link rel="stylesheet" href="/static/css/tailwind.css">
 <!-- 차트 라이브러리 (분석·시각화 탭) -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="/static/vendor/chartjs/chart.umd.js"></script>
 <!-- 백엔드(FastAPI) 주소 설정: module app.js 보다 먼저 실행되어 window.NIT_BACKEND 를 확정 -->
 <script src="/static/config.js"></script>
 </head>
@@ -45,7 +38,7 @@
         </button>
       </div>
 
-      <nav class="flex flex-col space-y-2 flex-grow w-full px-3 py-4">
+      <nav class="flex flex-col space-y-2 flex-grow w-full px-3 py-4 overflow-y-auto custom-scrollbar">
         <button id="btn-dashboard" title="대시보드" class="flex items-center px-3 py-3 rounded-lg bg-primary text-white w-full transition-colors">
           <span class="material-icons flex-shrink-0">dashboard</span>
           <span class="sidebar-text ml-3 font-medium whitespace-nowrap opacity-100 transition-opacity duration-300 delay-100">대시보드</span>
@@ -73,6 +66,25 @@
         <button id="btn-models" title="모델 관리" class="flex items-center px-3 py-3 rounded-lg text-text-light-secondary dark:text-dark-secondary hover:bg-gray-200 dark:hover:bg-gray-700 w-full transition-colors">
           <span class="material-icons flex-shrink-0">memory</span>
           <span class="sidebar-text ml-3 font-medium whitespace-nowrap opacity-100 transition-opacity duration-300 delay-100">모델 관리</span>
+        </button>
+
+        <!-- 라벨링: NIT_train 프런트(엣지판)를 /label/ 에서 iframe 으로 띄운다 (tabs/labeling.js) -->
+        <div class="nav-section sidebar-text opacity-100 transition-opacity duration-300 delay-100">라벨링</div>
+        <button id="btn-lbl-videos" title="1 · 영상" class="flex items-center px-3 py-3 rounded-lg text-text-light-secondary dark:text-dark-secondary hover:bg-gray-200 dark:hover:bg-gray-700 w-full transition-colors">
+          <span class="material-icons flex-shrink-0">movie</span>
+          <span class="sidebar-text ml-3 font-medium whitespace-nowrap opacity-100 transition-opacity duration-300 delay-100">1 · 영상</span>
+        </button>
+        <button id="btn-lbl-segments" title="2 · 구간" class="flex items-center px-3 py-3 rounded-lg text-text-light-secondary dark:text-dark-secondary hover:bg-gray-200 dark:hover:bg-gray-700 w-full transition-colors">
+          <span class="material-icons flex-shrink-0">content_cut</span>
+          <span class="sidebar-text ml-3 font-medium whitespace-nowrap opacity-100 transition-opacity duration-300 delay-100">2 · 구간</span>
+        </button>
+        <button id="btn-lbl-label" title="3 · 라벨링" class="flex items-center px-3 py-3 rounded-lg text-text-light-secondary dark:text-dark-secondary hover:bg-gray-200 dark:hover:bg-gray-700 w-full transition-colors">
+          <span class="material-icons flex-shrink-0">edit</span>
+          <span class="sidebar-text ml-3 font-medium whitespace-nowrap opacity-100 transition-opacity duration-300 delay-100">3 · 라벨링</span>
+        </button>
+        <button id="btn-lbl-datasets" title="4 · 데이터셋" class="flex items-center px-3 py-3 rounded-lg text-text-light-secondary dark:text-dark-secondary hover:bg-gray-200 dark:hover:bg-gray-700 w-full transition-colors">
+          <span class="material-icons flex-shrink-0">folder</span>
+          <span class="sidebar-text ml-3 font-medium whitespace-nowrap opacity-100 transition-opacity duration-300 delay-100">4 · 데이터셋</span>
         </button>
       </nav>
 

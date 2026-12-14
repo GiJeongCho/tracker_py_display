@@ -1,4 +1,5 @@
-// 다크/라이트 테마 토글 (nit_v25 계승)
+// 다크/라이트 테마 토글 (nit_v25 계승). 기본은 다크(index.html 의 <html class="dark">),
+// 바꾼 테마는 localStorage('nit_theme')에 기억해 새로고침해도 유지한다.
 export function initTheme() {
   const themeToggle = document.getElementById('theme-toggle');
   if (!themeToggle) return;
@@ -12,7 +13,8 @@ export function initTheme() {
   }
   update();
   themeToggle.addEventListener('click', () => {
-    document.documentElement.classList.toggle('dark');
+    const dark = document.documentElement.classList.toggle('dark');
+    try { localStorage.setItem('nit_theme', dark ? 'dark' : 'light'); } catch (e) { /* 저장 불가(사생활 보호 모드 등) */ }
     update();
   });
 }
